@@ -1,0 +1,148 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ceking Keyboard</title>
+<style>
+*{box-sizing:border-box;margin:0;font-family:sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
+body{background:radial-gradient(circle at 30% 10%,#2a2160,#0b0d1a 60%);color:#fff;min-height:100vh;padding:10px;outline:none}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.top h1{font-size:17px;flex:1;background:linear-gradient(135deg,#a29bfe,#00cec9);-webkit-background-clip:text;color:transparent}
+.top button{background:#ffffff14;border:1px solid #ffffff22;color:#fff;border-radius:10px;padding:8px 14px;font-size:13px}
+.kb{background:#ffffff0a;border:1px solid #ffffff18;border-radius:12px;padding:4px}
+.row{display:flex}
+.k{flex:var(--w) 1 0%;height:var(--h);padding:1.5px;min-width:0}
+.k i{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-style:normal;font-size:calc(var(--h)*.34);background:#1c2038;border:1px solid #ffffff1c;border-radius:5px;color:#cfd2ee;transition:background .08s,transform .08s}
+.k.used i{background:#14594a;color:#fff}
+.k.down i{background:#6c5ce7;color:#fff;transform:scale(.88);box-shadow:0 0 10px #6c5ce7}
+.stat{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#b4b8d6;margin:10px 2px}
+.panel{display:flex;gap:16px;align-items:flex-start;margin-top:6px}
+.mouse{position:relative;flex:none;width:110px;height:160px;border:2px solid #ffffff33;border-radius:55px 55px 45px 45px;background:#1c2038;overflow:hidden}
+.mtop{display:flex;height:70px;border-bottom:2px solid #ffffff33}
+.mb{flex:1;display:flex;align-items:center;justify-content:center;font-size:13px;color:#9aa0c8}
+.mb.w{flex:0 0 24px;border-left:2px solid #ffffff33;border-right:2px solid #ffffff33}
+.mb.on,.side.on{background:#6c5ce7;color:#fff}
+.side{position:absolute;left:0;width:12px;height:24px;background:#2a2f55;font-size:8px;display:flex;align-items:center;justify-content:center;color:#9aa0c8}
+.info{flex:1;font-size:13px;line-height:1.9;color:#cfd2ee}
+.pad{position:relative;height:110px;margin-top:12px;border:1px dashed #ffffff44;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#7c80a3;font-size:13px}
+#dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#00cec9;box-shadow:0 0 10px #00cec9;display:none}
+.hint{color:#7c80a3;font-size:12px;line-height:1.6;margin-top:12px}
+</style></head><body tabindex="0">
+
+<div class="top">
+<h1>⌨️ Ceking Keyboard</h1>
+<button onclick="rst()">Reset</button>
+</div>
+
+<div class="kb" id="kb"></div>
+<div class="stat"><span id="cnt"></span><span id="last">Tekan tombol di keyboard fisik</span></div>
+
+<div class="panel">
+<div class="mouse">
+<div class="mtop"><div class="mb" id="b0">L</div><div class="mb w" id="b1"><span id="wh">●</span></div><div class="mb" id="b2">R</div></div>
+<div class="side" id="b3" style="top:84px">◀</div>
+<div class="side" id="b4" style="top:112px">▶</div>
+</div>
+<div class="info"><div id="pos"></div><div id="clk"></div><div id="scr"></div></div>
+</div>
+<div class="pad" id="pad">Gerakin mouse di sini<b id="dot"></b></div>
+
+<p class="hint">Colok keyboard atau mouse lewat OTG atau Bluetooth. Putar HP ke landscape biar tombolnya gede. Kalau tombol nggak kedeteksi, tap layar sekali dulu. Hijau = tombol udah pernah dites.</p>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+function ks(s,p){return s.split("").map(function(c){return[p+c,c,1]})}
+var rows=[
+[["Escape","Esc",1.5]].concat((function(){var a=[];for(var i=1;i<=12;i++)a.push(["F"+i,"F"+i,1]);return a})(),[["Delete","Del",1.5]]),
+[["Backquote","`",1]].concat(ks("1234567890","Digit"),[["Minus","-",1],["Equal","=",1],["Backspace","⌫",2]]),
+[["Tab","Tab",1.5]].concat(ks("QWERTYUIOP","Key"),[["BracketLeft","[",1],["BracketRight","]",1],["Backslash","\\",1.5]]),
+[["CapsLock","Caps",1.75]].concat(ks("ASDFGHJKL","Key"),[["Semicolon",";",1],["Quote","'",1],["Enter","Enter",2.25]]),
+[["ShiftLeft","Shift",2.25]].concat(ks("ZXCVBNM","Key"),[["Comma",",",1],["Period",".",1],["Slash","/",1],["ShiftRight","Shift",2.75]]),
+[["ControlLeft","Ctrl",1.25],["MetaLeft","Win",1.25],["AltLeft","Alt",1.25],["Space","Space",6.25],["AltRight","Alt",1.25],["MetaRight","Win",1.25],["ContextMenu","Menu",1.25],["ControlRight","Ctrl",1.25]],
+[["Insert","Ins"],["Home","Home"],["PageUp","PgUp"],["PageDown","PgDn"],["End","End"],["ArrowLeft","←"],["ArrowUp","↑"],["ArrowDown","↓"],["ArrowRight","→"]].map(function(k){return[k[0],k[1],1.6667]})
+];
+var map={},used={},total=0,cnt=0;
+rows.forEach(function(r){
+  var d=document.createElement("div");d.className="row";
+  r.forEach(function(k){
+    var e=document.createElement("div");e.className="k";
+    e.style.setProperty("--w",k[2]);
+    e.innerHTML="<i>"+k[1]+"</i>";
+    d.appendChild(e);map[k[0]]=e;total++;
+  });
+  $("kb").appendChild(d);
+});
+function fit(){document.documentElement.style.setProperty("--h",Math.max(20,(innerWidth-30)/15*0.92)+"px")}
+fit();addEventListener("resize",fit);
+
+function code(e){
+  var c=e.code;if(c&&c!=="Unidentified")return c;
+  var k=e.key;if(!k)return"";
+  if(k.length===1){
+    if(/[a-z]/i.test(k))return"Key"+k.toUpperCase();
+    if(/\d/.test(k))return"Digit"+k;
+    if(k===" ")return"Space";
+  }
+  return({Enter:"Enter",Backspace:"Backspace",Tab:"Tab",Escape:"Escape",Shift:"ShiftLeft",Control:"ControlLeft",Alt:"AltLeft",Meta:"MetaLeft",ArrowUp:"ArrowUp",ArrowDown:"ArrowDown",ArrowLeft:"ArrowLeft",ArrowRight:"ArrowRight",Delete:"Delete",CapsLock:"CapsLock"})[k]||"";
+}
+function upd(){$("cnt").textContent="Tombol dites: "+cnt+"/"+total}
+addEventListener("keydown",function(e){
+  e.preventDefault();
+  var c=code(e),el=map[c];
+  if(el){
+    el.classList.add("down");
+    if(!used[c]){used[c]=1;cnt++;el.classList.add("used");upd()}
+  }
+  $("last").textContent="key: "+e.key+"  |  code: "+(e.code||c)+"  |  keyCode: "+e.keyCode;
+},true);
+addEventListener("keyup",function(e){
+  e.preventDefault();
+  var el=map[code(e)];if(el)el.classList.remove("down");
+},true);
+addEventListener("blur",function(){for(var c in map)map[c].classList.remove("down")});
+
+var mc={0:0,1:0,2:0},up=0,dn=0;
+function mi(e){
+  if(e)$("pos").textContent="Posisi: "+Math.round(e.clientX)+", "+Math.round(e.clientY);
+  $("clk").textContent="Klik  L:"+mc[0]+"  M:"+mc[1]+"  R:"+mc[2];
+  $("scr").textContent="Scroll  ▲ "+up+"  ▼ "+dn;
+}
+addEventListener("pointerdown",function(e){
+  if(e.pointerType!=="mouse")return;
+  var b=$("b"+e.button);if(b)b.classList.add("on");
+  if(e.button<3)mc[e.button]++;
+  mi(e);
+},true);
+addEventListener("pointerup",function(e){
+  if(e.pointerType!=="mouse")return;
+  var b=$("b"+e.button);if(b)b.classList.remove("on");
+},true);
+addEventListener("pointercancel",function(){for(var i=0;i<5;i++)$("b"+i).classList.remove("on")});
+addEventListener("pointermove",function(e){
+  if(e.pointerType!=="mouse")return;
+  mi(e);
+  var r=$("pad").getBoundingClientRect(),dot=$("dot");
+  if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){
+    dot.style.display="block";
+    dot.style.left=(e.clientX-r.left)+"px";
+    dot.style.top=(e.clientY-r.top)+"px";
+  } else dot.style.display="none";
+},true);
+addEventListener("wheel",function(e){
+  e.preventDefault();
+  if(e.deltaY<0){up++;$("wh").textContent="▲"}
+  else if(e.deltaY>0){dn++;$("wh").textContent="▼"}
+  $("b1").classList.add("on");
+  clearTimeout(window.wt);
+  window.wt=setTimeout(function(){$("b1").classList.remove("on");$("wh").textContent="●"},250);
+  mi(null);
+},{passive:false});
+addEventListener("contextmenu",function(e){e.preventDefault()});
+
+function rst(){
+  for(var c in map)map[c].classList.remove("used","down");
+  used={};cnt=0;mc={0:0,1:0,2:0};up=0;dn=0;
+  $("last").textContent="Tekan tombol di keyboard fisik";
+  upd();mi(null);
+}
+upd();mi(null);
+document.body.focus();
+</script></body></html>
